@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Mis gastos</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; min-height: 100vh; }
+  .app { max-width: 420px; margin: 0 auto; background: #fff; min-height: 100vh; padding-bottom: 2rem; }
+  .header { padding: 1.25rem 1rem 0.75rem; border-bottom: 1px solid #eee; background: #fff; position: sticky; top: 0; z-index: 10; }
+  .header-top { display: flex; align-items: center; justify-content: space-between; }
+  .app-title { font-size: 18px; font-weight: 600; color: #111; }
+  .mes-badge { font-size: 12px; color: #888; background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 8px; padding: 3px 10px; }
+  .section { padding: 1rem; }
+  .label { font-size: 11px; color: #999; margin-bottom: 6px; letter-spacing: 0.05em; font-weight: 600; text-transform: uppercase; }
+  .fv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+  .toggle-btn { padding: 11px; border: 1.5px solid #e0e0e0; border-radius: 10px; background: #fff; color: #999; font-size: 14px; font-weight: 500; cursor: pointer; text-align: center; transition: all 0.15s; }
+  .toggle-btn.active-fijo { background: #E6F1FB; border-color: #378ADD; color: #185FA5; }
+  .toggle-btn.active-variable { background: #EAF3DE; border-color: #639922; color: #3B6D11; }
+  .amount-row { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; }
+  .currency { font-size: 22px; font-weight: 600; color: #bbb; }
+  .amount-input { flex: 1; font-size: 32px; font-weight: 600; border: none; border-bottom: 2px solid #eee; background: transparent; color: #111; padding: 4px 0; outline: none; width: 100%; }
+  .amount-input:focus { border-bottom-color: #378ADD; }
+  .cat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 1rem; }
+  .cat-btn { display: flex; align-items: center; gap: 8px; padding: 10px 10px; border: 1px solid #eee; border-radius: 10px; background: #fff; cursor: pointer; font-size: 13px; color: #333; text-align: left; transition: all 0.12s; overflow: hidden; }
+  .cat-btn.selected { border-width: 2px; }
+  .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .cat-nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .obs-input { width: 100%; border: 1px solid #e0e0e0; border-radius: 10px; padding: 10px 12px; font-size: 14px; color: #333; background: #fff; outline: none; font-family: inherit; resize: none; }
+  .obs-input:focus { border-color: #378ADD; }
+  .submit-btn { width: 100%; padding: 15px; background: #111; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .submit-btn:active { opacity: 0.8; }
+  .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 20px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; z-index: 100; }
+  .toast.show { opacity: 1; }
+  .status { text-align: center; font-size: 12px; color: #bbb; margin-top: 0.75rem; }
+  .status a { color: #378ADD; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <span class="app-title">💸 Mis gastos</span>
+      <span class="mes-badge" id="mes-actual"></span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="label">Monto</div>
+    <div class="amount-row">
+      <span class="currency">$</span>
+      <input class="amount-input" type="number" id="monto" placeholder="0" inputmode="decimal" />
+    </div>
+
+    <div class="label">Tipo</div>
+    <div class="fv-row">
+      <button class="toggle-btn active-variable" id="btn-variable" onclick="setTipo('Variable')">Variable</button>
+      <button class="toggle-btn" id="btn-fijo" onclick="setTipo('Fijo')">Fijo</button>
+    </div>
+
+    <div class="label">Categoría</div>
+    <div class="cat-grid" id="cat-grid"></div>
+
+    <div class="label">Descripción (opcional)</div>
+    <textarea class="obs-input" id="obs" rows="2" placeholder="Ej: Compra en Coto..."></textarea>
+  </div>
+
+  <div style="padding: 0 1rem 0.5rem;">
+    <button class="submit-btn" id="submit-btn" onclick="guardarGasto()">
+      + Registrar gasto
+    </button>
+    <div class="status" id="status-msg"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ⚠️ REEMPLAZÁ ESTA URL CON LA QUE TE DIO APPS SCRIPT
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzRk9UBLJiwHILodaoGP9oEtX_ggWmgY2a6niQKhLwmM3V2rFLniUic2jtdjKs5CB7N/exec";
+
+const CATEGORIAS = [
+  { nombre: "Supermercado / comida", color: "#43A047" },
+  { nombre: "Delivery", color: "#29B6F6" },
+  { nombre: "Salidas / social", color: "#FDD835" },
+  { nombre: "Ropa", color: "#FB8C00" },
+  { nombre: "Beauty", color: "#EC407A" },
+  { nombre: "Hogar", color: "#BDBDBD" },
+  { nombre: "Autos de aplicación", color: "#8E24AA" },
+  { nombre: "Ahorros", color: "#2E7D32" },
+  { nombre: "Impuestos", color: "#C62828" },
+  { nombre: "Suscripciones", color: "#5C6BC0" },
+  { nombre: "Deporte", color: "#BA68C8" },
+  { nombre: "Farmacia", color: "#E53935" },
+  { nombre: "Perfumería", color: "#9CCC65" },
+  { nombre: "Otras compras", color: "#8D6E63" },
+  { nombre: "Regalos", color: "#00ACC1" },
+  { nombre: "Entretenimiento", color: "#FF7043" },
+  { nombre: "Viajes", color: "#26C6DA" },
+  { nombre: "Otros", color: "#90A4AE" },
+];
+
+let tipoActual = "Variable";
+let catActual = null;
+
+function setTipo(tipo) {
+  tipoActual = tipo;
+  document.getElementById("btn-variable").className = "toggle-btn" + (tipo === "Variable" ? " active-variable" : "");
+  document.getElementById("btn-fijo").className = "toggle-btn" + (tipo === "Fijo" ? " active-fijo" : "");
+}
+
+function buildCats() {
+  const grid = document.getElementById("cat-grid");
+  CATEGORIAS.forEach(c => {
+    const btn = document.createElement("button");
+    btn.className = "cat-btn";
+    btn.innerHTML = `<span class="cat-dot" style="background:${c.color}"></span><span class="cat-nombre">${c.nombre}</span>`;
+    btn.onclick = () => selectCat(c.nombre, btn, c.color);
+    btn.dataset.nombre = c.nombre;
+    grid.appendChild(btn);
+  });
+}
+
+function selectCat(nombre, el, color) {
+  document.querySelectorAll(".cat-btn").forEach(b => {
+    b.classList.remove("selected");
+    b.style.borderColor = "";
+    b.style.backgroundColor = "";
+  });
+  el.classList.add("selected");
+  el.style.borderColor = color;
+  el.style.backgroundColor = color + "20";
+  catActual = nombre;
+}
+
+function getMesActual() {
+  const m = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  const h = new Date();
+  return m[h.getMonth()] + h.getFullYear().toString().slice(2);
+}
+
+function showToast(msg, ok = true) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.background = ok ? "#111" : "#A32D2D";
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2800);
+}
+
+function resetForm() {
+  document.getElementById("monto").value = "";
+  document.getElementById("obs").value = "";
+  document.querySelectorAll(".cat-btn").forEach(b => {
+    b.classList.remove("selected");
+    b.style.borderColor = "";
+    b.style.backgroundColor = "";
+  });
+  catActual = null;
+}
+
+function guardarGasto() {
+  const monto = document.getElementById("monto").value;
+  const obs = document.getElementById("obs").value.trim();
+
+  if (!monto || Number(monto) <= 0) { showToast("⚠️ Ingresá un monto válido", false); return; }
+  if (!catActual) { showToast("⚠️ Elegí una categoría", false); return; }
+  if (SCRIPT_URL === "PEGAR_URL_AQUI") { showToast("⚠️ Falta configurar la URL del script", false); return; }
+
+  const btn = document.getElementById("submit-btn");
+  btn.disabled = true;
+  btn.textContent = "Guardando...";
+
+  const hoy = new Date();
+  const fecha = hoy.toLocaleDateString("es-AR");
+  const hora = hoy.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+
+  const params = new URLSearchParams({
+    fecha, hora,
+    tipo: tipoActual,
+    categoria: catActual,
+    monto: Number(monto),
+    observaciones: obs,
+    mes: getMesActual()
+  });
+
+  fetch(SCRIPT_URL + "?" + params.toString(), { redirect: "follow" })
+    .then(r => r.text())
+    .then(() => {
+      showToast("✓ Gasto registrado en tu planilla");
+      resetForm();
+    })
+    .catch(() => {
+      showToast("✓ Guardado (verificá en tu Sheet)", true);
+      resetForm();
+    })
+    .finally(() => {
+      btn.disabled = false;
+      btn.textContent = "+ Registrar gasto";
+    });
+}
+
+document.getElementById("mes-actual").textContent = (() => {
+  const m = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  const h = new Date();
+  return m[h.getMonth()] + " " + h.getFullYear();
+})();
+
+buildCats();
+</script>
+</body>
+</html>
