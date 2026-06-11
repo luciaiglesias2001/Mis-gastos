@@ -52,7 +52,7 @@
     <div class="label">Monto</div>
     <div class="amount-row">
       <span class="currency">$</span>
-      <input class="amount-input" type="number" id="monto" placeholder="0" inputmode="decimal" />
+      <input class="amount-input" type="text" id="monto" placeholder="0" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" />
     </div>
 
     <div class="label">Tipo</div>
@@ -166,7 +166,7 @@ function guardarGasto() {
   const monto = document.getElementById("monto").value;
   const obs = document.getElementById("obs").value.trim();
 
-  if (!monto || Number(monto) <= 0) { showToast("⚠️ Ingresá un monto válido", false); return; }
+  if (!monto || Number(monto.replace(",",".")) <= 0) { showToast("⚠️ Ingresá un monto válido", false); return; }
   if (!catActual) { showToast("⚠️ Elegí una categoría", false); return; }
   if (SCRIPT_URL === "PEGAR_URL_AQUI") { showToast("⚠️ Falta configurar la URL del script", false); return; }
 
@@ -182,7 +182,7 @@ function guardarGasto() {
     fecha, hora,
     tipo: tipoActual,
     categoria: catActual,
-    monto: Number(monto),
+    monto: Number(monto.replace(",",".")),
     observaciones: obs,
     mes: getMesActual()
   });
